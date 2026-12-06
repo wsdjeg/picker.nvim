@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.1](https://github.com/wsdjeg/picker.nvim/compare/v1.8.0...v1.8.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* **layout:** disable wrap for result and prompt windows ([0ecb593](https://github.com/wsdjeg/picker.nvim/commit/0ecb5930183ce04f3ecc16bab3ae698a4e333809))
+
 ## [1.8.0](https://github.com/wsdjeg/picker.nvim/compare/v1.7.0...v1.8.0) (2026-11-14)
 
 

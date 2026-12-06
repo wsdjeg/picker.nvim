@@ -341,6 +341,7 @@ function M.render_windows(source, config)
   )
   vim.api.nvim_set_option_value('number', false, { win = layout.list_win })
   vim.api.nvim_set_option_value('list', false, { win = layout.list_win })
+  vim.api.nvim_set_option_value('wrap', false, { win = layout.list_win })
   vim.api.nvim_set_option_value(
     'relativenumber',
     false,
@@ -354,6 +355,7 @@ function M.render_windows(source, config)
   )
   vim.api.nvim_set_option_value('number', false, { win = layout.prompt_win })
   vim.api.nvim_set_option_value('list', false, { win = layout.prompt_win })
+  vim.api.nvim_set_option_value('wrap', false, { win = layout.prompt_win })
   vim.api.nvim_set_option_value(
     'relativenumber',
     false,
@@ -378,3 +380,4 @@ function M.render_windows(source, config)
 end
 
 return M
+

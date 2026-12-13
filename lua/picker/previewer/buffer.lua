@@ -3,7 +3,14 @@ local M = {}
 
 local preview_timer_id = -1 ---@type integer
 
-local timerout = 500 ---@type integer
+local default_timeout = 500 ---@type integer
+
+--- Read the preview debounce from config, falling back to the default.
+---@return integer timeout
+local function get_timeout()
+  local timeout = require('picker.config').get().window.preview_timeout
+  return type(timeout) == 'number' and timeout or default_timeout
+end
 
 local line_number = 1 ---@type integer
 local previous_line = 1 ---@type integer
@@ -59,7 +66,8 @@ function M.preview(linenr, win, buf, redraw)
   preview_bufnr = buf
   update_context = redraw
   preview_timer_id =
-    vim.fn.timer_start(timerout, preview_timer, { ['repeat'] = 1 })
+    vim.fn.timer_start(get_timeout(), preview_timer, { ['repeat'] = 1 })
 end
 
 return M
+

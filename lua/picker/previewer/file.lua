@@ -3,7 +3,14 @@ local M = {}
 
 local preview_timer_id = -1
 
-local timerout = 500
+local default_timeout = 500
+
+--- Read the preview debounce from config, falling back to the default.
+---@return integer timeout
+local function get_timeout()
+  local timeout = require('picker.config').get().window.preview_timeout
+  return type(timeout) == 'number' and timeout or default_timeout
+end
 
 local preview_winid ---@type integer
 local preview_bufid ---@type integer
@@ -112,8 +119,9 @@ function M.preview(path, win, buf, opts)
   vim.api.nvim_set_option_value('cursorline', false, { win = preview_winid })
   if preview_file and vim.fn.filereadable(preview_file) == 1 then
     preview_timer_id =
-      vim.fn.timer_start(timerout, preview_timer, { ['repeat'] = 1 })
+      vim.fn.timer_start(get_timeout(), preview_timer, { ['repeat'] = 1 })
   end
 end
 
 return M
+

@@ -6,11 +6,13 @@
 --- @field highlight? { [1]: integer, [2]: integer, [3]: string }[]
 
 --- @class PickerSource
+--- @field name? string Displayed as the prompt title when `prompt.title` is true
 --- @field get function Return a list of PickerItem
 --- @field default_action function Called when the selected item is opened
---- @field set function Change source options at runtime
---- @field preview_win boolean Whether the source uses the preview window
---- @field preview function Preview the item under cursor
+--- @field set? function Change source options at runtime, receives the `opt`
+---                         table passed to `open()`
+--- @field preview_win? boolean Whether the source uses the preview window
+--- @field preview? function Preview the item under cursor
 --- @field actions? table|function Action map { key = fun(entry) }, or a function
 ---                                   returning one. The picker window is closed
 ---                                   before the action runs.
@@ -19,6 +21,7 @@
 ---                                   stays open and the list is redrawn after
 ---                                   the action runs.
 --- @field enabled? function Return false when the source can not be used
+--- @field cleanup? function Called when the picker is closed by the close mapping
 --- @field state? table Filter state
 --- @field filter_items table Managed by filter.lua, do not set manually
 
@@ -76,14 +79,13 @@
 ---@field ignorecase? boolean
 ---@field matcher? string|PickerMatcher Matcher name (e.g. 'fzy', 'matchfuzzy', 'levenshtein') or a custom matcher module
 
--- NOTE: (DrKJeff16) What other values does `window.layout` take?
-
 ---@class PickerConfigWindow
 ---@field layout? 'default'|string
 ---@field width? number
 ---@field height? number
 ---@field col? number
 ---@field row? number
+---@field border? string
 ---@field current_icon? string
 ---@field current_icon_hl? string
 ---@field enable_preview? boolean

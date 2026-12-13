@@ -522,11 +522,19 @@ directory in your plugin.
     --- @class PickerSource
     --- @field get function
     --- @field default_action function
-    --- @field __results nil | table<string>
+    --- @field set function
     --- @field preview_win boolean
     --- @field preview function
-    --- @field set function
-    --- @field actions? table
+    --- @field actions? table|function Action map { key = fun(entry) }, or a
+    ---                                 function returning one. The picker window
+    ---                                 is closed before the action runs.
+    --- @field redraw_actions? table|function Action map { key = fun(entry) },
+    ---                                 or a function returning one. The picker
+    ---                                 window stays open and the list is redrawn
+    ---                                 after the action runs.
+    --- @field enabled? function Return false when the source can not be used
+    --- @field state? table Filter state
+    --- @field filter_items table Managed by filter.lua, do not set manually
 <
 To create picker source in script without using `lua/picker/` directory:
 >

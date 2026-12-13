@@ -482,14 +482,20 @@ that means you can create a custom source in `lua/picker/sources/` directory in 
 
 ```lua
 --- @class PickerSource
---- @field get function
---- @field default_action function
---- @field __results nil | table<string>
---- @field preview_win boolean
---- @field preview function
---- @field set function
---- @field actions? table close picker window and trigger action
---- @field redraw_actions? table picker window will not be closed after action
+--- @field get function Return a list of PickerItem
+--- @field default_action function Called when the selected item is opened
+--- @field set function Change source options at runtime
+--- @field preview_win boolean Whether the source uses the preview window
+--- @field preview function Preview the item under cursor
+--- @field actions? table|function Action map { key = fun(entry) }, or a function
+---                                 returning one. The picker window is closed
+---                                 before the action runs.
+--- @field redraw_actions? table|function Action map { key = fun(entry) }, or a
+---                                 function returning one. The picker window stays
+---                                 open and the list is redrawn after the action.
+--- @field enabled? function Return false when the source can not be used
+--- @field state? table Filter state
+--- @field filter_items table Managed by filter.lua, do not set manually
 ```
 
 To create picker source in script without using `lua/picker/` directory:

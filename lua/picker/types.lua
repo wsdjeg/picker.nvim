@@ -1,3 +1,4 @@
+
 --- @class PickerItem
 --- @field str string
 --- @field value? any
@@ -5,16 +6,21 @@
 --- @field highlight? { [1]: integer, [2]: integer, [3]: string }[]
 
 --- @class PickerSource
---- @field get function
---- @field default_action function
---- @field preview_win boolean
---- @field preview function
---- @field set function
---- @field actions? table|function action tables <key binding> - <function>
---- @field enabled? function returning false means source can not be used.
---- @field state? table filter state
---- @field filter_items table
---- @field redraw_actions? function
+--- @field get function Return a list of PickerItem
+--- @field default_action function Called when the selected item is opened
+--- @field set function Change source options at runtime
+--- @field preview_win boolean Whether the source uses the preview window
+--- @field preview function Preview the item under cursor
+--- @field actions? table|function Action map { key = fun(entry) }, or a function
+---                                   returning one. The picker window is closed
+---                                   before the action runs.
+--- @field redraw_actions? table|function Action map { key = fun(entry) }, or a
+---                                   function returning one. The picker window
+---                                   stays open and the list is redrawn after
+---                                   the action runs.
+--- @field enabled? function Return false when the source can not be used
+--- @field state? table Filter state
+--- @field filter_items table Managed by filter.lua, do not set manually
 
 ---@class PickerFeatureMap
 ---@field document_symbols 'textDocument/documentSymbol'

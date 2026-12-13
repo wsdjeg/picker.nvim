@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.8.1](https://github.com/wsdjeg/picker.nvim/compare/v1.8.0...v1.8.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **layout:** disable wrap for result and prompt windows ([0ecb593](https://github.com/wsdjeg/picker.nvim/commit/0ecb5930183ce04f3ecc16bab3ae698a4e333809))
+* **previewer:** honor window.preview_timeout when scheduling preview ([dd6bd5b](https://github.com/wsdjeg/picker.nvim/commit/dd6bd5b91862092cef70d6a2fecf705485a26519))
+
+
+### Documentation
+
+* align README and help with the implemented behavior ([356e8e4](https://github.com/wsdjeg/picker.nvim/commit/356e8e430a76986be4cf09ec12a169f39341fc53))
+* restructure AGENTS.md around verified project facts ([144d5b1](https://github.com/wsdjeg/picker.nvim/commit/144d5b14249b9a1be270c1315d06ffb2747421a7))
+* **sources:** fix PickerSource field docs in README and help ([f7c75da](https://github.com/wsdjeg/picker.nvim/commit/f7c75daa9f177fd38f4008bf82905733dc4ffceb))
+
 ## [1.8.0](https://github.com/wsdjeg/picker.nvim/compare/v1.7.0...v1.8.0) (2026-11-14)
 
 

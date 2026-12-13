@@ -13,6 +13,7 @@ CONTENTS                                                              *picker*
   5. Basic Usage                                                |picker-usage|
     5.1 Picker Command                                        |picker-command|
     5.2 Picker Key Bindings                               |picker-keybindings|
+    5.3 Lua API                                                    |picker-api|
   6. Builtin Sources                                          |picker-sources|
     6.1 Files                                            |picker-source-files|
     6.2 cmd_history                                |picker-source-cmd_history|
@@ -150,9 +151,11 @@ Using luarocks <https://luarocks.org/>
                         row = 0.1,
                         -- border style of picker windows
                         border = "rounded",
+                        -- sign text marking the current item
                         current_icon = ">",
                         current_icon_hl = "CursorLine",
                         enable_preview = false,
+                        -- preview debounce in milliseconds
                         preview_timeout = 500,
                         -- display/hide match score at the end of each item.
                         show_score = false,
@@ -166,6 +169,7 @@ Using luarocks <https://luarocks.org/>
                         position = "bottom",
                         icon = ">",
                         icon_hl = "Error",
+                        -- debounce before filtering, in milliseconds
                         insert_timeout = 100,
                         title = true, -- display/hide source name
                     },
@@ -210,7 +214,7 @@ Using luarocks <https://luarocks.org/>
  with `--input` option, users also can specific default input text.
 
 >
- :Picker file --input=foo
+ :Picker files --input=foo
 <
  or use `<cword>` for word under cursor.
 
@@ -218,17 +222,55 @@ Using luarocks <https://luarocks.org/>
  :Picker help_tags --input=<cword>
 <
 
+<tab> completes source names, and `--input=` when the argument starts with
+`-`.
+
 ------------------------------------------------------------------------------
  5.2 Key Bindings                                         *picker-keybindings*
 
  In picker prompt window, the these mappings are defined by default.
 
- | key binding | description    |
- | ----------- | -------------- |
- | Tab         | next item      |
- | S-Tab       | previous item  |
- | Enter       | default action |
- | Esc         | close picker   |
+ | key binding | description     |
+ | ----------- | --------------- |
+ | Tab         | next item       |
+ | S-Tab       | previous item   |
+ | Enter       | default action  |
+ | Esc         | close picker    |
+ | C-p         | toggle preview  |
+
+ `<C-c>`, `<C-j>` and `<F1>`-`<F12>` are mapped to `<Nop>` in the prompt
+ buffer, and the prompt buffer uses the `picker-prompt` filetype, so other
+ plugins (completion, for example) can opt out of that buffer, see
+ |picker-faq|.
+
+------------------------------------------------------------------------------
+ 5.3 Lua API                                                       *picker-api*
+
+ | function                                           | description      |
+ | -------------------------------------------------- | ---------------- |
+ | `require('picker').open(argv, opt)`                 | open source      |
+ |                                                     | `argv[1]`, or    |
+ |                                                     | the source list  |
+ |                                                     | when `argv` is   |
+ |                                                     | empty            |
+ | `require('picker').setup(opt)`                      | merge `opt` into |
+ |                                                     | the defaults     |
+ | `require('picker.config').get()`                    | return the       |
+ |                                                     | merged config    |
+ | `require('picker.windows').open(source, opt)`       | open an inline   |
+ |                                                     | source table     |
+ | `require('picker.windows').handle_prompt_changed()` | re-filter with   |
+ |                                                     | the current      |
+ |                                                     | prompt text and  |
+ |                                                     | redraw           |
+
+ `opt` accepts:
+
+ | field   | type     | description                                        |
+ | ------- | -------- | -------------------------------------------------- |
+ | input   | string?  | initial prompt text                                |
+ | buf     | integer? | buffer handed to `source.set(opt)`, e.g. for the   |
+ |         |          | `lines` and LSP sources                            |
 
 ==============================================================================
  6. Builtin Sources                                           *picker-sources*
@@ -265,11 +307,19 @@ Using luarocks <https://luarocks.org/>
 ------------------------------------------------------------------------------
  6.1 files                                               *picker-source-files*
 
- The default commands for listing files is `{'rg', '--files'}`.
+ The default command for listing files is:
+
+>
+ { 'rg', '--files', '--hidden', '--ignore', '--text', '--glob', '!.git/' }
+<
+
  this can be changed via:
 >
  require("picker.sources.files").set({ cmd = { "rg", "--files" } })
 <
+
+ `set()` also loads `nvim-web-devicons` when it is available.
+
  | key binding | description                        |
  | ----------- | ---------------------------------- |
  | `<Enter>`     | open select file                   |
@@ -334,7 +384,11 @@ Using luarocks <https://luarocks.org/>
 ------------------------------------------------------------------------------
  6.6 async_files                                   *picker-source-async_files*
 
- same as `files` source, but require job.nvim.
+ same as |picker-source-files|, but require job.nvim:
+ https://github.com/wsdjeg/job.nvim
+
+ When job.nvim is missing, `enabled()` returns `false` and the picker is not
+ opened.
 
  | key binding | description                        |
  | ----------- | ---------------------------------- |
@@ -355,7 +409,7 @@ filter colorschemes.
 ------------------------------------------------------------------------------
  6.8 buftags                                           *picker-source-buftags*
 
- filter ctags outline, require ctags command.
+ filter ctags outline, require `ctags` command.
 
  | key binding | description        |
  | ----------- | ------------------ |
@@ -484,7 +538,8 @@ filter emoji entries from muan/unicode-emoji-json:
 https://github.com/muan/unicode-emoji-json
 
 This source will try to use job.nvim to download emoji json data, if job.nvim
-is not installed, `vim.fn.system()` will be used.
+is not installed, `vim.fn.system()` will be used. The json file is cached in
+`stdpath('cache') .. '/picker.nvim/data-by-emoji.json'`.
 
 | key binding | description           |
 | ----------- | --------------------- |
@@ -500,17 +555,19 @@ is not installed, `vim.fn.system()` will be used.
 ==============================================================================
  7. Third party sources                           *picker-third-party-sources*
 
-| source            | description                                          |
-| ----------------- | ---------------------------------------------------- |
-| mru               | most recent used files, need `wsdjeg/mru.nvim`       |
-| project           | project history, need `wsdjeg/rooter.nvim`           |
+| source            | description                                            |
+| ----------------- | ------------------------------------------------------ |
+| mru               | most recent used files, need `wsdjeg/mru.nvim`         |
+| project           | project history, need `wsdjeg/rooter.nvim`             |
 | bookmarks         | all bookmarks, need `wsdjeg/bookmarks.nvim`            |
 | zettelkasten      | zk notes source from `wsdjeg/zettelkasten.nvim`        |
 | zettelkasten_tags | zk tags source from `wsdjeg/zettelkasten.nvim`         |
 | git-branch        | git branch source from `wsdjeg/git.nvim`               |
 | music-player      | music-player source form `wsdjeg/music-player.nvim`    |
 | plug              | plugins source for `wsdjeg/nvim-plug`                  |
-| async_files       | async files source, require `wsdjeg/job.nvim`          |
+| chat              | AI chat sessions from `wsdjeg/chat.nvim`               |
+| chat_model        | available models of current provider in chat.nvim      |
+| chat_provider     | available providers in chat.nvim                       |
 
 ==============================================================================
  8. Custom source                                       *picker-custom-source*
@@ -518,13 +575,31 @@ is not installed, `vim.fn.system()` will be used.
 a source main module should be `picker.sources.<name>`,
 that means you can create a custom source in `lua/picker/sources/`
 directory in your plugin.
+
+PICKER ITEM                                          *picker-item*
+
+ | field       | type                                                |
+ | ----------- | --------------------------------------------------- |
+ | `str`       | string, required, rendered in the list              |
+ | `value`     | any, passed to actions and `default_action`         |
+ | `bufnr`     | integer?, convenience field for buffer sources      |
+ | `highlight` | `{ start_col, end_col, hl_group }[]`?               |
+
+ `highlight` entries are consumed directly by `nvim_buf_set_extmark`:
+ `start_col` is a 0-indexed start, `end_col` is an exclusive end. Do not
+ convert them.
+
+PICKER SOURCE                                        *picker-source-class*
+
 >
     --- @class PickerSource
+    --- @field name? string Displayed as prompt title, see `prompt.title`
     --- @field get function
     --- @field default_action function
-    --- @field set function
-    --- @field preview_win boolean
-    --- @field preview function
+    --- @field set? function Change source options at runtime, receives the
+    ---                       `opt` table passed to `open()`
+    --- @field preview_win? boolean
+    --- @field preview? function
     --- @field actions? table|function Action map { key = fun(entry) }, or a
     ---                                 function returning one. The picker window
     ---                                 is closed before the action runs.
@@ -533,10 +608,16 @@ directory in your plugin.
     ---                                 window stays open and the list is redrawn
     ---                                 after the action runs.
     --- @field enabled? function Return false when the source can not be used
+    --- @field cleanup? function Called when the picker is closed by the close
+    ---                          mapping, after the windows are torn down
     --- @field state? table Filter state
     --- @field filter_items table Managed by filter.lua, do not set manually
 <
-To create picker source in script without using `lua/picker/` directory:
+
+ `enabled()` returning `false` makes `:Picker {name}` bail out without opening
+ a window, which is how optional dependencies such as job.nvim are guarded.
+
+ To create picker source in script without using `lua/picker/` directory:
 >
 local custom_source = {
     get = function()
@@ -590,6 +671,8 @@ You can also pass a custom matcher module directly:
     })
 <
 
+An unknown matcher name falls back to `fzy`.
+
 CREATING A CUSTOM MATCHER                          *picker-new-matcher*
 
 A matcher is a Lua module that implements the PickerMatcher interface.
@@ -633,6 +716,10 @@ module directly:
     })
 <
 
+Optional members: `has_match`, `score`, `filter`, plus the score helpers
+`get_score_min`, `get_score_max`, `get_max_length`, `get_score_floor` and
+`get_score_ceiling`.
+
 FFI ACCELERATION                                    *picker-ffi-acceleration*
 
 The `fzy` matcher automatically detects LuaJIT FFI availability at load
@@ -648,7 +735,7 @@ Check the active implementation at runtime:
 ==============================================================================
  10. Custom layout                                      *picker-custom-layout*
 
-picker.nvim use `default` layout by default. a layout should provide 
+picker.nvim use `default` layout by default. a layout should provide
 following public functions:
 
 >
@@ -680,6 +767,9 @@ Place the module in `lua/picker/layout/<name>.lua` and select it with
         },
     })
 <
+
+An unknown layout name is reported through a notification instead of raising
+a Lua error.
 
 The `picker_config` source lists every layout found in `lua/picker/layout/`,
 so layouts can also be switched at runtime, see
@@ -723,6 +813,9 @@ Writing a new test file `test/<module>_spec.lua`:
 
     return TestExample
 <
+
+Test tables must be global: `test/run.lua` uses `dofile()` and lets luaunit
+discover `Test*` tables, so a `local TestExample = {}` is silently skipped.
 
 Tests are executed automatically on every push to `master` and on every
 pull request via GitHub Actions. Clean up test artifacts with
@@ -789,11 +882,12 @@ pull request via GitHub Actions. Clean up test artifacts with
 ==============================================================================
  13. Self-Promotion                                    *picker-self-promotion*
 
-Like this plugin? Star the repository on
-GitHub.
+Like this plugin? Star the repository on GitHub:
+https://github.com/wsdjeg/picker.nvim
 
-Love this plugin? Follow [me](https://wsdjeg.net/) on
-[GitHub](https://github.com/wsdjeg).
+Love this plugin? Follow me on GitHub
+(https://github.com/wsdjeg) or Twitter (https://x.com/EricWongDEV),
+or visit https://wsdjeg.net/
 
 ==============================================================================
  14. Feedback                                                *picker-feedback*
@@ -804,8 +898,8 @@ issue tracker: https://github.com/wsdjeg/picker.nvim/issues
 ==============================================================================
  15. Credits                                                  *picker-credits*
 
-- [telescope.nvim](https://github.com/nvim-telescope/telescope.nvim)
-- [denite.nvim](https://github.com/Shougo/denite.nvim)
+- telescope.nvim: https://github.com/nvim-telescope/telescope.nvim
+- denite.nvim: https://github.com/Shougo/denite.nvim
 
 ==============================================================================
  16. License                                                  *picker-license*

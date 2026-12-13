@@ -24,6 +24,7 @@ Whether you need file search, LSP symbols, diagnostics, or fully custom workflow
 - [⚙️ Basic Usage](#-basic-usage)
     - [Picker Command](#picker-command)
     - [Key bindings](#key-bindings)
+    - [Lua API](#lua-api)
 - [📚 Builtin sources](#-builtin-sources)
     - [files](#files)
     - [cmd_history](#cmd_history)
@@ -141,14 +142,14 @@ require('plug').add({
         window = {
           layout = 'default', -- layout name, see |picker-custom-layout|
           width = 0.8, -- set picker screen width, default is 0.8 * vim.o.columns
-          height = 0.8,
+          height = 0.8, -- default is 0.8 * vim.o.lines
           col = 0.1,
           row = 0.1,
           border = 'rounded', -- border style of picker windows
-          current_icon = '>',
+          current_icon = '>', -- sign text marking the current item
           current_icon_hl = 'CursorLine',
           enable_preview = false,
-          preview_timeout = 500,
+          preview_timeout = 500, -- preview debounce in milliseconds
           show_score = false, -- display/hide match score at the end of each item.
         },
         highlight = {
@@ -159,7 +160,7 @@ require('plug').add({
           position = 'bottom', -- set prompt position, bottom or top
           icon = '>',
           icon_hl = 'Error',
-          insert_timeout = 100,
+          insert_timeout = 100, -- debounce before filtering, in milliseconds
           title = true, -- display/hide source name
         },
         mappings = {
@@ -201,7 +202,7 @@ run `:Picker` command with a name of source.
 with `--input` option, users also can specific default input text.
 
 ```
-:Picker file --input=foo
+:Picker files --input=foo
 ```
 
 or use `<cword>` for word under cursor.
@@ -210,16 +211,41 @@ or use `<cword>` for word under cursor.
 :Picker help_tags --input=<cword>
 ```
 
+`<Tab>` completes source names, and `--input=` when the argument starts with
+`-`.
+
 ### Key bindings
 
 In picker prompt window, the these mappings are defined by default.
 
-| key binding | description    |
-| ----------- | -------------- |
-| `Tab`       | next item      |
-| `S-Tab`     | previous item  |
-| `Enter`     | default action |
-| `Esc`       | close picker   |
+| key binding | description                                  |
+| ----------- | -------------------------------------------- |
+| `Tab`       | next item                                    |
+| `S-Tab`     | previous item                                |
+| `Enter`     | default action                               |
+| `Esc`       | close picker                                 |
+| `C-p`       | toggle preview window                        |
+
+`<C-c>`, `<C-j>` and `<F1>`-`<F12>` are mapped to `<Nop>` in the prompt
+buffer, and the prompt buffer uses the `picker-prompt` filetype, so other
+plugins (completion, for example) can opt out of that buffer.
+
+### Lua API
+
+| function                                              | description                                                     |
+| ----------------------------------------------------- | --------------------------------------------------------------- |
+| `require('picker').open(argv, opt)`                    | open source `argv[1]`, or the source list when `argv` is empty   |
+| `require('picker').setup(opt)`                         | merge `opt` into the defaults                                   |
+| `require('picker.config').get()`                       | return the merged config                                        |
+| `require('picker.windows').open(source, opt)`          | open an inline source table                                     |
+| `require('picker.windows').handle_prompt_changed()`    | re-filter with current prompt text and redraw                   |
+
+`opt` accepts:
+
+| field   | type    | description                                                     |
+| ------- | ------- | --------------------------------------------------------------- |
+| `input` | string? | initial prompt text                                             |
+| `buf`   | integer?| buffer handed to `source.set(opt)`, e.g. for `lines` or LSP sources |
 
 ## 📚 Builtin sources
 
@@ -254,11 +280,19 @@ In picker prompt window, the these mappings are defined by default.
 
 ### files
 
-The default commands for listing files is `{'rg', '--files'}`. this can be changed via:
+The default command for listing files is:
+
+```lua
+{ 'rg', '--files', '--hidden', '--ignore', '--text', '--glob', '!.git/' }
+```
+
+this can be changed via:
 
 ```lua
 require('picker.sources.files').set({ cmd = { 'rg', '--files' } })
 ```
+
+`set()` also loads `nvim-web-devicons` when it is available.
 
 | key binding | description                        |
 | ----------- | ---------------------------------- |
@@ -318,7 +352,9 @@ filter results from `:highlight`
 
 ### async_files
 
-same as `files` source, but require job.nvim.
+same as `files` source, but require [job.nvim](https://github.com/wsdjeg/job.nvim).
+When job.nvim is missing, `enabled()` returns `false` and the picker is not
+opened.
 
 | key binding | description                        |
 | ----------- | ---------------------------------- |
@@ -337,7 +373,7 @@ filter colorschemes.
 
 ### buftags
 
-filter ctags outline, require ctags command.
+filter ctags outline, require `ctags` command.
 
 | key binding | description        |
 | ----------- | ------------------ |
@@ -448,6 +484,7 @@ file results from `nvim_list_bufs()`
 filter emoji entries from [muan/unicode-emoji-json](https://github.com/muan/unicode-emoji-json).
 
 This source will try to use job.nvim to download emoji json data, if job.nvim is not installed, `vim.fn.system()` will be used.
+The json file is cached in `stdpath('cache') .. '/picker.nvim/data-by-emoji.json'`.
 
 | key binding | description           |
 | ----------- | --------------------- |
@@ -480,13 +517,30 @@ This source will try to use job.nvim to download emoji json data, if job.nvim is
 a source main module should be `picker.sources.<name>`,
 that means you can create a custom source in `lua/picker/sources/` directory in your plugin.
 
+### PickerItem
+
+| field       | type                                                        | description                                       |
+| ----------- | ----------------------------------------------------------- | ------------------------------------------------- |
+| `str`       | string                                                      | required, the line rendered in the picker list     |
+| `value`     | any                                                         | passed to actions and `default_action`             |
+| `bufnr`     | integer?                                                    | convenience field for buffer based sources         |
+| `highlight` | `{ [1]: integer, [2]: integer, [3]: string }[]`?             | static highlight ranges, see below                 |
+
+`highlight` entries are `{ start_col, end_col, hl_group }`, consumed directly
+by `nvim_buf_set_extmark`: `start_col` is a 0-indexed start, `end_col` is an
+exclusive end. Do not convert them.
+
+### PickerSource
+
 ```lua
 --- @class PickerSource
+--- @field name? string Displayed as prompt title when `prompt.title` is true
 --- @field get function Return a list of PickerItem
 --- @field default_action function Called when the selected item is opened
---- @field set function Change source options at runtime
---- @field preview_win boolean Whether the source uses the preview window
---- @field preview function Preview the item under cursor
+--- @field set? function Change source options at runtime, receives the `opt`
+---                          table passed to `open()`
+--- @field preview_win? boolean Whether the source uses the preview window
+--- @field preview? function Preview the item under cursor
 --- @field actions? table|function Action map { key = fun(entry) }, or a function
 ---                                 returning one. The picker window is closed
 ---                                 before the action runs.
@@ -494,9 +548,14 @@ that means you can create a custom source in `lua/picker/sources/` directory in 
 ---                                 function returning one. The picker window stays
 ---                                 open and the list is redrawn after the action.
 --- @field enabled? function Return false when the source can not be used
+--- @field cleanup? function Called when the picker is closed by the close
+---                          mapping, before the windows are torn down
 --- @field state? table Filter state
 --- @field filter_items table Managed by filter.lua, do not set manually
 ```
+
+`enabled()` returning `false` makes `:Picker <name>` bail out without opening
+a window, which is how optional dependencies such as job.nvim are guarded.
 
 To create picker source in script without using `lua/picker/` directory:
 
@@ -553,6 +612,8 @@ require('picker').setup({
 })
 ```
 
+An unknown matcher name falls back to `fzy`.
+
 ### Creating a custom matcher
 
 A matcher is a Lua module that implements the `PickerMatcher` interface.
@@ -599,6 +660,10 @@ require('picker').setup({
   },
 })
 ```
+
+Optional members: `has_match`, `score`, `filter`, plus the score helpers
+`get_score_min`, `get_score_max`, `get_max_length`, `get_score_floor` and
+`get_score_ceiling`.
 
 ### FFI acceleration
 
@@ -647,6 +712,9 @@ require('picker').setup({
 })
 ```
 
+An unknown layout name is reported through a notification instead of raising
+a Lua error.
+
 The `picker_config` source lists every layout found in `lua/picker/layout/`,
 so you can switch layouts at runtime without editing your config.
 
@@ -689,6 +757,9 @@ end
 
 return TestExample
 ```
+
+Test tables must be global: `test/run.lua` uses `dofile()` and lets luaunit
+discover `Test*` tables, so a `local TestExample = {}` is silently skipped.
 
 Tests are executed automatically on every push to `master` and on pull
 requests via GitHub Actions.
